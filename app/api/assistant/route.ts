@@ -35,8 +35,8 @@ export async function POST(request: Request) {
     if (!call) return reply("Could not retrieve workout context.", 502);
     const query = z.object({ exercise: z.string().max(120) }).parse(JSON.parse(call.arguments)).exercise.toLowerCase();
     const history = j.history.filter(s => !query || s.exercises.some(e => e.name.toLowerCase().includes(query))).slice(0, query ? 30 : 12)
-      .map(({ sourceData, priorPrescriptions, ...s }) => ({ ...s, exercises: s.exercises.filter(e => !query || e.name.toLowerCase().includes(query)) }));
-    const context = { active: j.active, history, plannedSessions: j.plans?.map(s => ({ id: s.id, type: s.type })), constraints: j.constraints, equipment: j.equipment };
+      .map(({ sourceData, priorPrescriptions, ...s }) => ({ ...s, exercises: s.exercises.filter(e => !query || e.name.toLowerCase().includes(query)).map(e => ({ ...e, sets: e.sets.map(s => ({ plan: s.plan, actual: s.actual, count: s.count, note: s.note, rir: s.rir, basis: s.basis, correctedKg: s.correctedKg })) })) }));
+    const context = { active: j.active, history, plannedSessions: j.plans?.map(s => ({ id: s.id, type: s.type })), constraints: j.constraints, loadLimits: j.loadLimits, equipment: j.equipment };
     const schema = z.toJSONSchema(z.object({ change: proposalSchema }));
     const result = await ai.responses.create({ ...options, input: [...body.data.messages, ...first.output.filter(x => x.type === "reasoning" || x.type === "function_call"), { type: "function_call_output", call_id: call.call_id, output: JSON.stringify(context) }],
       tools: [{ type: "function", name: "propose_change", description: "Submit a structured change for owner review. A revision replaces all remaining targets for one exercise.", strict: false, parameters: schema }] });

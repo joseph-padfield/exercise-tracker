@@ -5,7 +5,7 @@ export type StrengthSessionType = typeof strengthSessionTypes[number];
 type SessionType = StrengthSessionType | "Strength" | "Running" | "Indoor cycling";
 
 export type Performance = { kg: number | null; reps: number | null };
-export type Set = { id: string; plan: Performance; actual: Performance | null; originalPlan?: Performance; count?: number; note?: string; rir?: string; rest?: string; basis?: string; setType?: string; sourceRow?: number; correctedKg?: number | null };
+export type Set = { id: string; plan: Performance; actual: Performance | null; originalPlan?: Performance; count?: number | null; note?: string; rir?: string; rest?: string; basis?: string; setType?: string; sourceRow?: number; correctedKg?: number | null };
 export type Exercise = { id: string; name: string; originalName?: string; equipment?: string; sets: Set[] };
 export type Session = {
   id: string;
@@ -24,7 +24,7 @@ export type Session = {
   priorPrescriptions?: Exercise[];
   sourceData?: unknown;
 };
-export type Journal = { active: Session | null; history: Session[]; plans?: Session[]; constraints?: string; equipment?: string };
+export type Journal = { active: Session | null; history: Session[]; plans?: Session[]; constraints?: string; loadLimits?: { exercise: string; kg: number }[]; equipment?: string };
 
 export function startSession(type: StrengthSessionType): Session {
   return {
@@ -43,6 +43,7 @@ export function startSession(type: StrengthSessionType): Session {
 export function finishSession(journal: Journal): Journal {
   if (!journal.active) return journal;
   return {
+    ...journal,
     active: null,
     history: [{ ...journal.active, completedAt: new Date().toISOString() }, ...journal.history],
   };

@@ -34,7 +34,7 @@ function SetRow({ set, number, update, remove }: {
   remove: () => void;
 }) {
   function editPlan(field: keyof Performance, value: number | null) {
-    update({ ...set, plan: { ...set.plan, [field]: value } });
+    update({ ...set, originalPlan: set.originalPlan ?? set.plan, plan: { ...set.plan, [field]: value } });
   }
 
   return <fieldset>
@@ -49,7 +49,7 @@ function SetRow({ set, number, update, remove }: {
         : <button disabled={set.plan.reps === null} onClick={() => update(confirmSet(set))}>Log as planned</button>}
       <details>
         <summary>{set.actual ? "Edit actual" : "Log different result"}</summary>
-        <form className="row" onSubmit={(event) => {
+        <form key={JSON.stringify(set.actual)} className="row" onSubmit={(event) => {
           event.preventDefault();
           const data = new FormData(event.currentTarget);
           const kg = String(data.get("kg"));
@@ -65,6 +65,10 @@ function SetRow({ set, number, update, remove }: {
         if (!set.actual || window.confirm("Remove this recorded set?")) remove();
       }}>Remove</button>
     </div>
+    <details><summary>Effort and technique</summary>
+      <label>Reps in reserve<select value={set.rir ?? ""} onChange={e => update({ ...set, rir: e.target.value })}>{["","0","1","2","3","4+"].map(v => <option key={v} value={v}>{v || "Unknown"}</option>)}</select></label>
+      <label>Set notes<input value={set.note ?? ""} placeholder="Technique, failed reps or discomfort" onChange={e => update({ ...set, note: e.target.value })} /></label>
+    </details>
   </fieldset>;
 }
 
@@ -159,6 +163,12 @@ function Tracker({ owner }: { owner: string }) {
         </>}
         <details><summary>Training constraints and equipment</summary>
         {(["constraints","equipment"] as const).map(field => <label key={field}>{field === "constraints" ? "Current restrictions and recovery" : "Available equipment"}<textarea value={journal[field] ?? ""} onChange={e => { const value = e.target.value; save(j => ({ ...j, [field]: value })); }} /></label>)}
+          {(journal.loadLimits ?? []).map((limit,i) => <div key={i} className="row"><span>{limit.exercise} · maximum {limit.kg} kg</span>
+            <button onClick={() => save(j => ({ ...j, loadLimits: j.loadLimits?.filter((_, index) => index !== i) }))}>Remove limit</button></div>)}
+          <form className="row" onSubmit={e => { e.preventDefault(); const form = e.currentTarget; const fields = new FormData(form);
+            const exercise = String(fields.get("exercise")).trim(); const kg = Number(fields.get("kg"));
+            if (exercise && Number.isFinite(kg) && kg >= 0) { save(j => ({ ...j, loadLimits: [...(j.loadLimits ?? []), { exercise, kg }] })); form.reset(); }
+          }}><label>Exercise name for load limit<input name="exercise" required /></label><label>Maximum kg<input type="number" name="kg" min="0" step="any" required /></label><button>Add load limit</button></form>
         </details>
       </section>
       <section id="history" hidden={tab !== "History"}>
@@ -169,12 +179,14 @@ function Tracker({ owner }: { owner: string }) {
           {session.rpe !== null && <p>RPE {session.rpe}</p>}
           {session.duration !== null && <p>{session.duration} minutes</p>}
           {session.distance !== null && <p>{session.distance} km</p>}
-          {[session.symptoms,session.recovery,session.recommendation].filter(Boolean).map((note,i) => <p key={i}>{note}</p>)}
+          {session.symptoms && <p>Physical feedback · {session.symptoms}</p>}
+          {session.recovery && <p>Recovery · {session.recovery}</p>}
+          {session.recommendation && <p>Next session · {session.recommendation}</p>}
           {session.feedback && <p>{session.feedback}</p>}
           {session.exercises.map((exercise) => <div key={exercise.id}>
             <h3>{exercise.name}</h3><p>{exercise.equipment}</p>
             <ol>{exercise.sets.map((set) => <li key={set.id}>
-              Planned {set.plan.kg ?? "—"} kg × {set.plan.reps ?? "—"} reps · {set.actual ? `Actual ${set.actual.kg ?? "—"} kg × ${set.actual.reps ?? "—"} reps` : "Unrecorded"} {set.count && set.count > 1 ? " · " + set.count + " grouped sets" : ""} {set.basis} {set.note}
+              Planned {set.plan.kg ?? "—"} kg × {set.plan.reps ?? "—"} reps · {set.actual ? `Actual ${set.actual.kg ?? "—"} kg × ${set.actual.reps ?? "—"} reps` : "Unrecorded"} {set.count && set.count > 1 ? " · " + set.count + " grouped sets" : ""} {set.basis} {set.rir && " · RIR " + set.rir} {set.note}
             </li>)}</ol>
           </div>)}
         </details>)}

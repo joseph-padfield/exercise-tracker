@@ -14,7 +14,11 @@ test("actual performance is recorded only on confirmation and stays independent 
 
 test("finishing preserves one completed session and does not repeat on retry", () => {
   const session = startSession("Pull");
-  const journal = finishSession({ active: session, history: [] });
+  const settings = { constraints: "Test restriction", equipment: "Test gym", plans: [startSession("Push")] };
+  const journal = finishSession({ ...settings, active: session, history: [] });
+  assert.equal(journal.constraints, settings.constraints);
+  assert.equal(journal.equipment, settings.equipment);
+  assert.deepEqual(journal.plans, settings.plans);
   assert.equal(journal.active, null);
   assert.equal(journal.history[0].id, session.id);
   assert.ok(journal.history[0].completedAt);

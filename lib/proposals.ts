@@ -12,6 +12,13 @@ export type Proposal = z.infer<typeof proposalSchema>;
 
 export function applyProposal(journal: Journal, proposal: Proposal): Journal {
   const p = proposalSchema.parse(proposal);
+  const motions = p.action === "start" ? p.exercises : p.action === "revise" ? [p.exercise] : [];
+  for (const motion of motions) {
+    const limits = journal.loadLimits?.filter(limit => limit.exercise.trim().toLowerCase() === motion.name.trim().toLowerCase()) ?? [];
+    if (limits.some(limit => motion.sets.some(set => set.kg !== null && set.kg > limit.kg))) {
+      throw new Error("Proposed load exceeds an active exercise limit.");
+    }
+  }
   const toExercise = (ex: z.infer<typeof motion>) => ({
     id: crypto.randomUUID(), name: ex.name, equipment: ex.equipment,
     sets: ex.sets.map(plan => ({ ...newSet(), plan })),
